@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دفتر الدكان</title>
+<meta name="claude:search" content="تطبيق عربي لإدارة دكان سوبر ماركت: تسجيل المبيعات اليومية وطلبات الزبائن (التوصاي) مع حفظ محلي ونسخ احتياطي. Arabic RTL grocery shop sales and orders tracker.">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;900&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--a:#146c43;--on:#fff;--bg:#eef3ef;--card:#fff;--tx:#14201a;--mut:#5b6b62;--line:#d5ded8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:1rem/1.6 Tajawal,Tahoma,sans-serif}
+main,header,nav{max-width:860px;margin:auto;padding:12px}
+h1,h2,.big{font-family:Cairo,Tahoma,sans-serif;margin:0}
+h1{font-size:1.5rem}h2{font-size:1.1rem;margin:18px 0 8px}
+nav{display:flex;gap:6px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:2}
+button,input,select,textarea{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:9px 12px;min-width:0}
+button{cursor:pointer;font-weight:700}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+nav button{flex:1}
+.on,.pri{background:var(--a);color:var(--on);border-color:var(--a)}
+.total{background:var(--a);color:var(--on);border-radius:18px 18px 0 0;padding:18px 20px 24px;mask:radial-gradient(circle at 8px 100%,#0000 7px,#000 8px) -8px 0/16px 100%}
+.big{font-size:2.8rem;line-height:1.3}
+form,.box{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;background:var(--card);padding:12px;border-radius:14px}
+label{display:grid;gap:3px;font-size:.9rem;color:var(--mut)}
+.wide{grid-column:1/-1}
+.row,.card{background:var(--card);border-bottom:1px dashed var(--line);padding:10px 12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>div{flex:1;min-width:140px}
+small{color:var(--mut)}
+.row button,.card button{padding:4px 10px;font-size:.85rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.card{border:1px solid var(--line);border-top:6px solid var(--a);border-radius:12px;overflow-wrap:anywhere}
+.card p{white-space:pre-wrap;margin:6px 0}
+.done{opacity:.6;border-top-color:#1a9d55}
+.late{color:#c62828;font-weight:700}
+.sw{width:100%;color:#fff}
+.empty{text-align:center;color:var(--mut);padding:24px}
+[hidden]{display:none!important}
+#msg{position:fixed;bottom:0;right:0;left:0;background:var(--tx);color:var(--bg);text-align:center;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px))}
+</style>
+</head>
+<body>
+<header><h1 id="shop"></h1><small id="date"></small></header>
+<nav>
+<button data-tab="sales">المبيعات</button><button data-tab="orders">التوصاي</button><button data-tab="settings">التصميم</button>
+</nav>
+<main>
+<section id="sales">
+<div class="total"><div id="dayLabel"></div><div class="big" id="sum"></div><div id="count"></div></div>
+<h2 id="sTitle">بيع جديد</h2>
+<form id="sForm">
+<label class="wide">اسم المنتج<input name="name" required placeholder="مثال: لودالين"></label>
+<label>الكمية<input name="qty" inputmode="decimal" value="1" required></label>
+<label>المبلغ<input name="price" inputmode="decimal" required></label>
+<label>المبلغ يمثل<select name="mode"><option value="unit">سعر الوحدة</option><option value="total">القيمة الإجمالية</option></select></label>
+<button class="pri wide" id="sBtn">＋ إضافة منتج جديد</button>
+<button type="button" class="wide" id="sCancel" hidden>إلغاء التعديل</button>
+</form>
+<h2>سجل المبيعات</h2>
+<div class="box"><label>عرض يوم<input type="date" id="day"></label><label>أرشيف الأيام<select id="arch"></select></label></div>
+<div id="sList"></div>
+</section>
+
+<section id="orders" hidden>
+<h2 id="oTitle">توصاية جديدة</h2>
+<form id="oForm">
+<label>اسم الزبون<input name="name" required></label>
+<label>موعد التسليم<input type="datetime-local" name="due" required></label>
+<label class="wide">الطلبات / الأغراض<textarea name="items" rows="3" required></textarea></label>
+<label class="wide">ملاحظات<input name="notes"></label>
+<button class="pri wide" id="oBtn">＋ إضافة التوصاية</button>
+<button type="button" class="wide" id="oCancel" hidden>إلغاء التعديل</button>
+</form>
+<h2 id="oCount"></h2>
+<div class="cards" id="oList"></div>
+</section>
+
+<section id="settings" hidden>
+<h2>المحل</h2>
+<div class="box"><label>اسم السوبر ماركت<input id="sName" placeholder="سوبر ماركت ..."></label><label>العملة<input id="cur"></label><label>حجم الخط<select id="size"><option value="15">صغير</option><option value="17">متوسط</option><option value="20">كبير</option></select></label></div>
+<h2>الألوان</h2>
+<div class="box">
+<button class="sw" style="background:#146c43" data-theme-pick="green">أخضر</button>
+<button class="sw" style="background:#1557b0" data-theme-pick="blue">أزرق</button>
+<button class="sw" style="background:#b45309" data-theme-pick="orange">برتقالي</button>
+<button class="sw" style="background:#1d2430" data-theme-pick="dark">ليلي داكن</button>
+<label>لون الواجهة<input type="color" id="cA"></label><label>لون الخلفية<input type="color" id="cB"></label>
+</div>
+<h2>النسخ الاحتياطي</h2>
+<div class="box"><button class="pri" id="exp">نسخ احتياطي / تصدير البيانات</button><label>استرجاع نسخة (تحل محل البيانات الحالية)<input type="file" id="imp" accept=".json,application/json"></label></div>
+</section>
+</main>
+<div id="msg" role="status" hidden></div>
+<script>
+const KEY='dukan-v1',$=s=>document.querySelector(s);
+const themes={green:['#146c43','#eef3ef'],blue:['#1557b0','#eef2f8'],orange:['#b45309','#faf4ec'],dark:['#4cc38a','#12171f']};
+const blank=()=>({sales:[],orders:[],set:{name:'',cur:'ل.س',size:'17',a:'',bg:''}});
+const clean=d=>({sales:Array.isArray(d.sales)?d.sales:[],orders:Array.isArray(d.orders)?d.orders:[],set:{...blank().set,...d.set,...(d.set?.cur==='دج'?{cur:'ل.س'}:{})}});
+let db=blank(),canSave=true,editS=null,editO=null,timer;
+function toast(t){const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(timer);timer=setTimeout(()=>m.hidden=true,3000)}
+try{const r=localStorage.getItem(KEY);if(r)db=clean(JSON.parse(r))}catch(e){canSave=false;toast('تعذرت قراءة البيانات المحفوظة، ولن يتم استبدالها')}
+function save(){if(!canSave)return toast('الحفظ غير متاح، صدّر نسخة احتياطية');try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('تعذر الحفظ، صدّر نسخة احتياطية')}}
+const iso=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const money=n=>(+n||0).toLocaleString('en-US',{maximumFractionDigits:2})+' '+esc(db.set.cur);
+const num=v=>Number(String(v).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[٫,]/g,'.').trim());
+const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+let today=iso(),view=today;
+const acts=(k,i)=>`<button data-edit="${k}" data-id="${esc(i)}">تعديل</button> <button data-del="${k}" data-id="${esc(i)}">حذف</button>`;
+
+function render(){
+ const list=db.sales.filter(s=>s.date===view);
+ $('#day').value=view;
+ $('#dayLabel').textContent=view===today?'إجمالي مبيعات اليوم':'إجمالي مبيعات يوم '+view;
+ $('#sum').innerHTML=money(list.reduce((t,s)=>t+s.total,0));
+ $('#count').textContent='عدد العمليات: '+list.length;
+ const days={};db.sales.forEach(s=>days[s.date]=(days[s.date]||0)+s.total);days[today]??=0;
+ $('#arch').innerHTML=Object.keys(days).sort().reverse().map(d=>`<option value="${esc(d)}" ${d===view?'selected':''}>${d===today?'اليوم':esc(d)} — ${money(days[d])}</option>`).join('');
+ $('#sList').innerHTML=list.slice().reverse().map(s=>`<div class="row"><div><b>${esc(s.name)}</b><br><small>الكمية: ${esc(s.qty)} × ${money(s.total/s.qty)}</small></div><b>${money(s.total)}</b><span>${acts('s',s.id)}</span></div>`).join('')||'<div class="empty">لا توجد مبيعات في هذا اليوم. أضف أول منتج من النموذج أعلاه.</div>';
+ const os=db.orders.slice().sort((a,b)=>a.done-b.done||a.due.localeCompare(b.due));
+ const left=os.filter(o=>!o.done);
+ $('#oCount').textContent=`قيد الانتظار: ${left.length} (منها لليوم أو متأخرة: ${left.filter(o=>o.due.slice(0,10)<=today).length})`;
+ const now=iso()+'T'+new Date().toTimeString().slice(0,5);
+ $('#oList').innerHTML=os.map(o=>`<div class="card ${o.done?'done':''}"><b>${o.done?'✅ ':''}${esc(o.name)}</b><br><small class="${!o.done&&o.due<now?'late':''}">${!o.done&&o.due<now?'متأخرة: ':o.due.slice(0,10)===today?'اليوم: ':''}${esc(o.due.replace('T',' — '))}</small><p>${esc(o.items)}</p>${o.notes?`<p><small>ملاحظة: ${esc(o.notes)}</small></p>`:''}<button class="${o.done?'':'pri'}" data-toggle="${esc(o.id)}">${o.done?'تم التسليم ✓':'قيد الانتظار — اضغط عند التسليم'}</button> ${acts('o',o.id)}</div>`).join('')||'<div class="empty">لا توجد توصاي بعد.</div>';
+}
+
+function style(){
+ const s=db.set,dk=matchMedia('(prefers-color-scheme: dark)').matches;
+ const d=themes[dk?'dark':'green'],a=s.a||d[0],bg=s.bg||d[1];
+ const light=h=>{const n=parseInt(h.slice(1),16);return (n>>16)*.299+(n>>8&255)*.587+(n&255)*.114>145};
+ const L=light(bg),v={a,on:light(a)?'#000':'#fff',bg,card:L?'#fff':`color-mix(in srgb,${bg},#fff 8%)`,tx:L?'#14201a':'#eef2f6',mut:L?'#55645c':'#aab6c2',line:L?'#d5ded8':'#3a4656'};
+ const r=document.documentElement;
+ for(const k in v)r.style.setProperty('--'+k,v[k]);
+ r.style.fontSize=s.size+'px';r.style.colorScheme=L?'light':'dark';
+ $('#shop').textContent=s.name||'سوبر ماركت';
+ $('#sName').value=s.name;$('#cur').value=s.cur;$('#size').value=s.size;$('#cA').value=a;$('#cB').value=bg;
+}
+function header(){$('#date').textContent=new Date().toLocaleDateString('ar-u-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}
+function tab(t){document.querySelectorAll('section').forEach(e=>e.hidden=e.id!==t);document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))}
+function resetS(){editS=null;$('#sForm').reset();$('#sTitle').textContent='بيع جديد';$('#sBtn').textContent='＋ إضافة منتج جديد';$('#sCancel').hidden=true}
+function resetO(){editO=null;$('#oForm').reset();$('#oTitle').textContent='توصاية جديدة';$('#oBtn').textContent='＋ إضافة التوصاية';$('#oCancel').hidden=true}
+
+$('#sForm').onsubmit=e=>{e.preventDefault();const f=e.target.elements,name=f.namedItem('name').value.trim(),qty=num(f.qty.value),price=num(f.price.value);
+ if(!name||!(qty>0)||!(price>=0))return toast('تأكد من الاسم والكمية والمبلغ');
+ const item={name,qty,total:Math.round((f.mode.value==='unit'?qty*price:price)*100)/100};
+ const old=db.sales.find(s=>s.id===editS);
+ if(old)Object.assign(old,item);else{db.sales.push({id:id(),date:iso(),...item});view=iso()}
+ save();resetS();render();f.namedItem('name').focus()};
+$('#oForm').onsubmit=e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));
+ const old=db.orders.find(x=>x.id===editO);
+ if(old)Object.assign(old,o);else db.orders.push({id:id(),done:false,...o});
+ save();resetO();render()};
+$('#sCancel').onclick=resetS;$('#oCancel').onclick=resetO;
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.tab)tab(d.tab);
+ if(d.themePick){[db.set.a,db.set.bg]=themes[d.themePick];save();style()}
+ if(d.toggle){const o=db.orders.find(x=>x.id===d.toggle);o.done=!o.done;save();render()}
+ if(d.del){if(!d.sure){d.sure=1;b.textContent='تأكيد الحذف؟';b.classList.add('late');setTimeout(render,4000);return}
+  const k=d.del==='s'?'sales':'orders';db[k]=db[k].filter(x=>x.id!==d.id);if(editS===d.id)resetS();if(editO===d.id)resetO();save();render()}
+ if(d.edit==='s'){const s=db.sales.find(x=>x.id===d.id),f=$('#sForm').elements;editS=s.id;f.namedItem('name').value=s.name;f.qty.value=s.qty;f.price.value=s.total;f.mode.value='total';
+  $('#sTitle').textContent='تعديل عملية بيع';$('#sBtn').textContent='حفظ التعديل';$('#sCancel').hidden=false;$('#sTitle').scrollIntoView()}
+ if(d.edit==='o'){const o=db.orders.find(x=>x.id===d.id),f=$('#oForm').elements;editO=o.id;for(const k of ['name','due','items','notes'])f.namedItem(k).value=o[k]||'';
+  $('#oTitle').textContent='تعديل التوصاية';$('#oBtn').textContent='حفظ التعديل';$('#oCancel').hidden=false;$('#oTitle').scrollIntoView()}
+});
+$('#day').onchange=$('#arch').onchange=e=>{view=e.target.value||today;render()};
+for(const [el,k] of [['#sName','name'],['#cur','cur'],['#size','size'],['#cA','a'],['#cB','bg']])$(el).oninput=e=>{db.set[k]=e.target.value;save();style();render()};
+
+let dl=null;window.claude?.use?.('downloads').then(x=>dl=x);
+$('#exp').onclick=async()=>{const filename=`dukan-backup-${iso()}.json`,data=JSON.stringify(db,null,1);
+ try{const cap=window.Capacitor;if(cap?.isNativePlatform?.()){const{Filesystem,Share}=cap.Plugins;const{uri}=await Filesystem.writeFile({path:filename,data,directory:'CACHE',encoding:'utf8'});await Share.share({title:filename,files:[uri]})}else if(dl)await dl.save({filename,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;a.click()}}catch(e){toast('لم يتم تنزيل النسخة')}};
+$('#imp').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.sales)||!Array.isArray(d.orders))throw 0;db=clean(d);canSave=true;save();resetS();resetO();style();render();toast('تم استرجاع النسخة')}catch(x){toast('الملف ليس نسخة احتياطية صالحة')}e.target.value=''};
+
+setInterval(()=>{if(iso()!==today){if(view===today)view=iso();today=iso();header();render()}},60000);
+header();style();render();tab('sales');
+</script>
+</body>
+</html>
